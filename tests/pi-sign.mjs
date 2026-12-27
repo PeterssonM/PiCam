@@ -1,0 +1,36 @@
+import { execFileSync, spawn } from 'node:child_process'; import { readFileSync } from 'node:fs'; import { chromium } from 'playwright'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+const ssh = (c) => execFileSync('ssh', ['-o', 'BatchMode=yes', 'root@' + pi, c], { encoding: 'utf8' }), root = join(import.meta.dirname, '..'), tool = join(tmpdir(), 'picam-pattern');
+const [url, user, password] = readFileSync(join(root, 'secrets/login.txt'), 'utf8').trim().split('\n').map((l) => l.slice(l.indexOf(': ') + 2)), pi = new URL(url).hostname;
+execFileSync(join(root, 'deploy/pi-cc'), ['-O2', '-static', '-o', tool, join(import.meta.dirname, 'pattern.c')]);
+ssh("mkdir -p /run/camtest; nft add element inet picam home '{ 80 timeout 5m }'"); execFileSync('scp', ['-q', '-o', 'BatchMode=yes', tool, `root@${pi}:/run/camtest/pat`]);
+const b = await chromium.launch({ channel: 'chromium', args: ['--autoplay-policy=no-user-gesture-required'] }), p = await (await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })).newPage(); p.setDefaultTimeout(20000);
+const cmd = (cmd, more = {}) => p.evaluate(async (q) => (await fetch('/api/cmd', { method: 'POST', headers: { 'x-picam': '1', 'content-type': 'application/json' }, body: JSON.stringify(q) })).json(), { cmd, ...more });
+try {
+  await p.goto(`http://${pi}/`); await p.fill('#u', user); await p.fill('#p', password); await p.click('text=Log in'); await p.waitForSelector('nav.tabs');
+  await cmd('test_mode', { on: true }); await p.click('.play[aria-label="Watch live"]'); await p.waitForFunction(() => document.querySelector('.frame video')?.currentTime > 3);
+  await p.waitForFunction(() => !document.querySelector('.tag.cool'));
+  const own = (await cmd('status')).camera.text; const all = readFileSync(join(root, 'camera/letters.bin')), shape = [...'Movement'].map((x) => [...all.subarray((x.charCodeAt(0) - 32) * 3200, (x.charCodeAt(0) - 31) * 3200)]);
+  await p.evaluate(({ text, shape }) => { const v = document.querySelector('.frame video'), c = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }), g = c.getContext('2d', { willReadFrequently: true }); window.looks = [];
+    const H = v.videoHeight, tall = Math.max(16, Math.floor(H / 36 / 2) * 2), wide = tall / 2, gap = (Math.floor(tall / 3) + 1) & ~1, x0 = gap + ((Math.floor(wide / 2) + 1) & ~1) + (31 + `${v.videoWidth}×${H}`.length) * wide, tc = Object.assign(document.createElement('canvas'), { width: 8 * wide, height: tall }), tg = tc.getContext('2d', { willReadFrequently: true });
+    const paper = Object.assign(document.createElement('canvas'), { width: 320, height: 80 }), pg = paper.getContext('2d'), px = pg.createImageData(320, 80); shape.forEach((l, n) => l.forEach((k, i) => { const at = (Math.floor(i / 40) * 320 + n * 40 + i % 40) * 4; px.data[at] = px.data[at + 1] = px.data[at + 2] = k; px.data[at + 3] = 255; })); pg.putImageData(px, 0, 0);
+    const grey = (f) => { f(); const d = tg.getImageData(0, 0, 8 * wide, tall).data, o = []; for (let i = 1; i < d.length; i += 4) o.push(d[i]); const m = o.reduce((a, b) => a + b) / o.length; return o.map((x) => x - m); }, dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0);
+    const like = grey(() => tg.drawImage(paper, 0, 0, 8 * wide, tall)), word = (pic) => { const g = grey(() => tg.drawImage(pic, x0, H - gap - tall, 8 * wide, tall, 0, 0, 8 * wide, tall)); return dot(g, like) / Math.sqrt(dot(g, g) * dot(like, like) || 1); };
+    const look = (now, m) => { const pic = new VideoFrame(v); g.drawImage(pic, 0, 0, 32, 24); const d = g.getImageData(0, 0, 32, 24).data; let k = 0; for (let i = 0; i < d.length; i += 4) k += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+      const like = text ? word(pic) : 0, at = pic.timestamp / 1000; pic.close(); if (at !== window.looks.at(-1)?.[0]) window.looks.push([at, k / 768 > 60, text ? like > 0.7 : !!document.querySelector('.tag.cool'), m.presentedFrames, like, !!document.querySelector('.tag')]); v.requestVideoFrameCallback(look); }; v.requestVideoFrameCallback(look); }, { text: own, shape });
+  const slow = (await cmd('status')).camera.fps < 25;
+  const flips = spawn('ssh', ['-o', 'BatchMode=yes', 'root@' + pi, '/run/camtest/pat /dev/v4l-subdev0 1 ' + (slow ? '2190 5 3270' : '730 12 1090')], { stdio: 'ignore' }); const said = new Map(); let base;
+  const ask = async () => { const c = (await cmd('status')).camera; base = c.live_base; for (const f of c.facts) said.set(f[0], f[1]); }, timer = setInterval(() => ask().catch(() => {}), 2000);
+  await new Promise((ok) => flips.on('exit', ok));
+  await p.waitForTimeout(4500); clearInterval(timer); await ask(); if (process.argv[2]) await p.screenshot({ path: join(process.argv[2], 'sign.png') });
+  const l = await p.evaluate(() => window.looks), turn = (k, up) => l.flatMap((x, i) => i && x[k] !== l[i - 1][k] && (!up || x[k]) ? [i] : []), seen = turn(1), sign = turn(2, true);
+  const late = seen.map((i) => { const s = sign.find((j) => j >= i - 3); return s === undefined || s - i > 15 ? NaN : s - i; }), alone = sign.filter((j) => !seen.some((i) => j >= i && j - i <= 4));
+  const settling = (j) => slow && seen.some((i) => j > i && l[j][0] - l[i][0] < 5000), early = alone.filter((j) => !settling(j));
+  const facts = [...said].sort((a, b) => a[0] - b[0]), fact = (ms) => !!facts.findLast((f) => f[0] <= base + ms / 1000 + 0.005)?.[1], same = l.filter((x) => fact(x[0]) === x[2]).length;
+  console.log(`${l.length} pictures looked at, ${l.at(-1)[3] - l[0][3] + 1 - l.length} not seen by the test`);
+  console.log(`${seen.length} changes in the picture; the sign came this many pictures later: ${late.join(' ')}`); console.log(`signs without a change: ${early.length}` + (alone.length ? `, and while the light settled: ${alone.length - early.length}` : ''));
+  console.log(`the camera program itself says the same in ${same} of ${l.length} pictures`);
+  const text = own, e = l.map((x) => x[4]), other = text && l.some((x) => x[5]);
+  if (text) console.log('the sign is the word in the video; alike when it is there, least:', Math.min(...e.filter((_, i) => l[i][2])).toFixed(3), 'when not, most:', Math.max(...e.filter((_, i) => !l[i][2])).toFixed(3), other ? 'THE PAGE REPEATS IT' : '');
+  console.log(await p.locator('.info').innerText());
+  if (!seen.length || other || same < l.length || early.length || late.some((x) => !(x >= 0 && x <= 4))) { console.log('WRONG'); process.exitCode = 1; } else console.log('ALL OK');
+} finally { await cmd('test_mode', { on: false }).catch(() => {}); await p.evaluate(() => fetch('/api/logout', { method: 'POST', headers: { 'x-picam': '1' } })).catch(() => {}); await b.close(); ssh('rm -r /run/camtest; nft flush set inet picam home'); }

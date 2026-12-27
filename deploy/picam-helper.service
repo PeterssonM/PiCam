@@ -1,0 +1,17 @@
+[Unit]
+Description=Picam helper (restart, clock, network)
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/picam helper
+Group=picam
+RuntimeDirectory=picam-helper
+RuntimeDirectoryMode=0750
+Restart=always
+RestartSec=2
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

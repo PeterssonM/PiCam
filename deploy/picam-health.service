@@ -1,0 +1,7 @@
+[Unit]
+Description=Picam health log
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/picam-health
+Nice=10

@@ -1,0 +1,34 @@
+[Unit]
+Description=Picam recorder
+StartLimitIntervalSec=0
+After=local-fs.target
+
+[Service]
+Type=notify
+ExecStartPre=+-/bin/sh -c 'cd /sys/class/leds/ACT && echo none > trigger && chgrp picam brightness && chmod g+w brightness'
+ExecStart=/usr/local/bin/picam recorder
+Environment=PICAM_LED=/sys/class/leds/ACT
+User=picam
+Group=picam
+SupplementaryGroups=video
+UMask=0027
+StateDirectory=picam
+StateDirectoryMode=0750
+RuntimeDirectory=picam
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+Restart=always
+RestartSec=2
+WatchdogSec=30
+TimeoutStopSec=12
+KillMode=mixed
+Nice=-5
+OOMScoreAdjust=-500
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+/target
+/secrets
+/docs
+/tmp
+/shots
+/node_modules
+/package-lock.json

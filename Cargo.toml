@@ -1,0 +1,32 @@
+[package]
+name = "picam"
+version = "0.1.0"
+edition = "2021"
+description = "An offline security camera on one Raspberry Pi"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+argon2 = "0.5"
+qrcodegen = "1.8"
+getrandom = "0.3"
+sha2 = "0.10"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
+socket2 = "0.6"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "fs", "io-util", "time", "sync", "macros"] }
+tokio-util = { version = "0.7", features = ["io"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["ring", "pem"] }
+pki = { version = "1.16.0", package = "rustls-pki-types" }
+crc32fast = "1.5.6"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,13 @@
+[Unit]
+Description=Picam lower top speed (less heat and power)
+DefaultDependencies=no
+After=sysinit.target
+Before=picam-recorder.service picam-wifi.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/bin/sh -c 'echo 900000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq'
+
+[Install]
+WantedBy=multi-user.target

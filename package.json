@@ -1,0 +1,8 @@
+{
+  "name": "picam-tests",
+  "private": true,
+  "license": "MIT",
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}
